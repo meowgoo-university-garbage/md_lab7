@@ -77,19 +77,13 @@ def padWorklist(worklist, n):
     for _ in range(n - len(worklist)):
         worklist.append(None)
 
-def main():
-
-    ls = np.linspace(0.1, 1.5, 20)
-    k = 3
-
-    intervals = np.random.gamma(shape = k, scale = 1 / (1.5 * k), size = 1000)
-    times = np.cumsum(intervals)
-    cpus = [ 1, 1, 1, 1 ]
-
+def simulate(cpus, times):
     frame_enqueued = []
     frame_finished = []
     frame_expired = []
-    cumul_queue = []
+    frame_idle = []
+    frame_queue = []
+    frame_cpus = [ [] for _ in cpus ]
 
     tasks = deque([])
     t = 0
@@ -122,16 +116,142 @@ def main():
         frame_enqueued.append(len(newTasks))
         frame_finished.append(len(finishedTasks))
         frame_expired.append(len(expiredTasks))
-        cumul_queue.append(len(tasks) + len([None for task in worklist if task is not None]))
+        frame_queue.append(len(tasks) + len([None for task in worklist if task is not None]))
+        frame_idle.append(len([ None for task in worklist if task is None ]))
+
+        for i, task in enumerate(worklist):
+            frame_cpus[i].append(task is not None)
+
 
         # time.sleep(1)
 
-    plt.plot(np.cumsum(frame_enqueued), label = "Enqueued")
-    plt.plot(np.cumsum(frame_finished), label = "Finished")
-    plt.plot(np.cumsum(frame_expired),  label = "Expired")
-    plt.plot(cumul_queue,               label = "Queue")
-    plt.legend()
-    plt.show()
+    return {
+        "enqueued": frame_enqueued,
+        "finished": frame_finished,
+        "expired":  frame_expired,
+        "idle":     frame_idle,
+        "queue":    frame_queue,
+        "cpus":     frame_cpus,
+    }
+
+def genTimes(intensity, size):
+    k = 3
+    intervals = np.random.gamma(shape = k, scale = 1 / (intensity * k), size = size)
+    return np.cumsum(intervals)
+
+
+def main():
+    ls = np.linspace(0.1, 1.5, 50)
+
+    if False:
+        times = genTimes(1, 1000)
+        cpus = [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ]
+
+        frame = simulate(cpus, times)
+
+        plt.plot(np.cumsum(frame["enqueued"]), label = "Enqueued")
+        plt.plot(np.cumsum(frame["finished"]), label = "Finished")
+        plt.plot(np.cumsum(frame["expired"]),  label = "Expired")
+        plt.plot(frame["queue"],               label = "Queue")
+        plt.plot(frame["idle"],                label = "Idle")
+        plt.legend()
+        plt.show()
+
+        for cpu in range(len(cpus)):
+            plt.broken_barh([ (i, 1) for i, active in enumerate(frame["cpus"][cpu]) if active ], (cpu, 1))
+        plt.show()
+
+
+    if False:
+        avg_queue = []
+        avg_idle = []
+        total_finished = []
+        total_expired = []
+        for l in ls:
+            times = genTimes(l, 1000)
+            cpus = [ 1, 1, 1, 1, 1 ]
+
+            frame = simulate(cpus, times)
+
+            avg_queue.append(np.average(frame["queue"]))
+            avg_idle.append(np.average(frame["idle"]))
+            total_finished.append(np.sum(frame["finished"]))
+            total_expired.append(np.sum(frame["expired"]))
+
+        plt.plot(ls, avg_queue, label = "Queue")
+        plt.plot(ls, avg_idle,  label = "Idle")
+        plt.legend()
+        plt.show()
+
+        plt.plot(ls, total_finished, label = "Finished")
+        plt.plot(ls, total_expired,  label = "Expired")
+        plt.legend()
+        plt.show()
+
+
+    if False:
+        cores = list(range(1, 16 + 1))
+
+        avg_queue = []
+        avg_idle = []
+        total_finished = []
+        total_expired = []
+        for c in cores:
+            times = genTimes(1.0, 1000)
+            cpus = [ 1 for i in range(c) ]
+
+            frame = simulate(cpus, times)
+
+            avg_queue.append(np.average(frame["queue"]))
+            avg_idle.append(np.average(frame["idle"]))
+            total_finished.append(np.sum(frame["finished"]))
+            total_expired.append(np.sum(frame["expired"]))
+
+        plt.plot(cores, avg_queue, label = "Queue")
+        plt.plot(cores, avg_idle,  label = "Idle")
+        plt.legend()
+        plt.show()
+
+        plt.plot(cores, total_finished, label = "Finished")
+        plt.plot(cores, total_expired,  label = "Expired")
+        plt.legend()
+        plt.show()
+
+
+    if True:
+        configs = [
+            [ 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 ],
+            [ 0.75, 0.75, 1.00, 1.00, 1.25, 1.25 ],
+            [ 0.25, 0.50, 0.75, 1.25, 1.50, 1.75 ],
+            [ 6 ],
+            [ 3, 3 ],
+            [ 2, 2, 2 ],
+        ]
+
+        avg_queue = []
+        avg_idle = []
+        total_finished = []
+        total_expired = []
+        for cpus in configs:
+            times = genTimes(1.0, 10000)
+            frame = simulate(cpus, times)
+
+            avg_queue.append(np.average(frame["queue"]))
+            avg_idle.append(np.average(frame["idle"]))
+            total_finished.append(np.sum(frame["finished"]))
+            total_expired.append(np.sum(frame["expired"]))
+
+        xs = [ "1x6", "1x6 avg", "1x6 avg freaky", "6x1", "3x2", "2x3" ]
+        plt.plot(xs, avg_queue, label = "Queue")
+        plt.plot(xs, avg_idle,  label = "Idle")
+        plt.legend()
+        plt.show()
+
+        plt.plot(xs, total_finished, label = "Finished")
+        plt.plot(xs, total_expired,  label = "Expired")
+        plt.legend()
+        plt.show()
+
 
 
     print("Hello, World!")
