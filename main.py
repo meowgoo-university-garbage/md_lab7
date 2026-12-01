@@ -25,6 +25,7 @@ def mkTask(spec):
         "spec": spec,
         "worktime": wt,
         "lifetime": lt,
+        "actualtime": 0,
     }
 
 def getNewTasks(times, t):
@@ -45,6 +46,7 @@ def workOnTasks(cpus, worklist, tasks, dt):
     for power, task in zip(cpus, worklist):
         if task == None: continue
         task["worktime"] -= dt * power
+        task["actualtime"] += dt
 
     tasks.extend([ task for task in worklist if task is not None ])
 
@@ -84,6 +86,7 @@ def simulate(cpus, times):
     frame_idle = []
     frame_queue = []
     frame_cpus = [ [] for _ in cpus ]
+    finishTimes = []
 
     tasks = deque([])
     t = 0
@@ -97,6 +100,7 @@ def simulate(cpus, times):
         print()
 
         worklist, tasks, finishedTasks, expiredTasks = workOnTasks(cpus, worklist, tasks, dt)
+        finishTimes.extend([ task["actualtime"] for task in finishedTasks ])
 
         newTasks, times = getNewTasks(times, t)
         tasks.extend(newTasks)
@@ -132,6 +136,7 @@ def simulate(cpus, times):
         "idle":     frame_idle,
         "queue":    frame_queue,
         "cpus":     frame_cpus,
+        "finishTimes": finishTimes,
     }
 
 def genTimes(intensity, size):
@@ -162,9 +167,10 @@ def main():
         plt.show()
 
 
-    if False:
+    if True:
         avg_queue = []
         avg_idle = []
+        avg_finish = []
         total_finished = []
         total_expired = []
         for l in ls:
@@ -175,11 +181,13 @@ def main():
 
             avg_queue.append(np.average(frame["queue"]))
             avg_idle.append(np.average(frame["idle"]))
+            avg_finish.append(np.average(frame["finishTimes"]))
             total_finished.append(np.sum(frame["finished"]))
             total_expired.append(np.sum(frame["expired"]))
 
         plt.plot(ls, avg_queue, label = "Queue")
         plt.plot(ls, avg_idle,  label = "Idle")
+        plt.plot(ls, avg_finish,label = "Finish")
         plt.legend()
         plt.show()
 
@@ -189,11 +197,12 @@ def main():
         plt.show()
 
 
-    if False:
+    if True:
         cores = list(range(1, 16 + 1))
 
         avg_queue = []
         avg_idle = []
+        avg_finish = []
         total_finished = []
         total_expired = []
         for c in cores:
@@ -204,11 +213,13 @@ def main():
 
             avg_queue.append(np.average(frame["queue"]))
             avg_idle.append(np.average(frame["idle"]))
+            avg_finish.append(np.average(frame["finishTimes"]))
             total_finished.append(np.sum(frame["finished"]))
             total_expired.append(np.sum(frame["expired"]))
 
         plt.plot(cores, avg_queue, label = "Queue")
         plt.plot(cores, avg_idle,  label = "Idle")
+        plt.plot(cores, avg_finish,label = "Finish")
         plt.legend()
         plt.show()
 
@@ -230,6 +241,7 @@ def main():
 
         avg_queue = []
         avg_idle = []
+        avg_finish = []
         total_finished = []
         total_expired = []
         for cpus in configs:
@@ -238,12 +250,14 @@ def main():
 
             avg_queue.append(np.average(frame["queue"]))
             avg_idle.append(np.average(frame["idle"]))
+            avg_finish.append(np.average(frame["finishTimes"]))
             total_finished.append(np.sum(frame["finished"]))
             total_expired.append(np.sum(frame["expired"]))
 
         xs = [ "1x6", "1x6 avg", "1x6 avg freaky", "6x1", "3x2", "2x3" ]
         plt.plot(xs, avg_queue, label = "Queue")
         plt.plot(xs, avg_idle,  label = "Idle")
+        plt.plot(xs, avg_finish,label = "Finish")
         plt.legend()
         plt.show()
 
