@@ -16,10 +16,15 @@ taskSpecs = [
 
 def mkTask(spec):
     (time_mu, lifetime, time_s, letter, name) = spec
+
+    wt = max(1, random.gauss(time_mu,  time_s))
+    lt = max(1, random.gauss(lifetime, time_s))
+    if lt <= wt: lt += 10
+
     return {
         "spec": spec,
-        "worktime": max(1, random.gauss(time_mu,  time_s)),
-        "lifetime": max(1, random.gauss(lifetime, time_s)),
+        "worktime": wt,
+        "lifetime": lt,
     }
 
 def getNewTasks(times, t):
@@ -58,7 +63,7 @@ def workOnTasks(cpus, worklist, tasks, dt):
 
     worklist = [ None if task in finishedTasks or task in expiredTasks else task for task in worklist ]
 
-    return (worklist, tasks)
+    return (worklist, tasks, finishedTasks, expiredTasks)
 
 def printWorklist(worklist, tasks):
     for task in worklist:
@@ -77,26 +82,31 @@ def main():
     ls = np.linspace(0.1, 1.5, 20)
     k = 3
 
-    intervals = np.random.gamma(shape = k, scale = 1 / (0.3 * k), size = 100)
+    intervals = np.random.gamma(shape = k, scale = 1 / (1.5 * k), size = 1000)
     times = np.cumsum(intervals)
+    cpus = [ 1, 1, 1, 1 ]
+
+    frame_enqueued = []
+    frame_finished = []
+    frame_expired = []
+    cumul_queue = []
 
     tasks = deque([])
-
     t = 0
     dt = 1
-
-    cpus = [ 1, 1, 1, 1 ]
     worklist = [ None for _ in cpus ]
 
     while True:
+        if len(times) <= 0 and len(tasks) <= 0 and not any(worklist): break
+
         print(f"t = {t:5}")
         print()
 
-        worklist, tasks = workOnTasks(cpus, worklist, tasks, dt)
+        worklist, tasks, finishedTasks, expiredTasks = workOnTasks(cpus, worklist, tasks, dt)
 
         newTasks, times = getNewTasks(times, t)
         tasks.extend(newTasks)
-        print(f"QUEUED {len(newTasks)}")
+        print(f"ENQUEUED {len(newTasks)}")
         print()
 
         tasks.extend([ t for t in worklist if t is not None ])
@@ -108,8 +118,20 @@ def main():
         t += dt
         printWorklist(worklist, tasks)
         print("=====================")
-        time.sleep(1)
 
+        frame_enqueued.append(len(newTasks))
+        frame_finished.append(len(finishedTasks))
+        frame_expired.append(len(expiredTasks))
+        cumul_queue.append(len(tasks) + len([None for task in worklist if task is not None]))
+
+        # time.sleep(1)
+
+    plt.plot(np.cumsum(frame_enqueued), label = "Enqueued")
+    plt.plot(np.cumsum(frame_finished), label = "Finished")
+    plt.plot(np.cumsum(frame_expired),  label = "Expired")
+    plt.plot(cumul_queue,               label = "Queue")
+    plt.legend()
+    plt.show()
 
 
     print("Hello, World!")
